@@ -1,0 +1,17 @@
+/* Credit-card badges (CR80, 54 x 85.6 mm portrait), 9 per US Letter page. Print at 100%. */
+@page { size: letter; margin: 10mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #fff; color: #000; }
+.bar { padding: 10px 16px; background: #eef2f6; font-size: 14px; }
+.sheet { display: grid; grid-template-columns: repeat(3, 54mm); gap: 4mm; padding: 6mm; }
+.badge { width: 54mm; height: 85.6mm; border: 0.3mm dashed #999; border-radius: 3mm; padding: 4mm 3mm;
+         display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+         break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
+.qr svg { display: block; }
+.who { text-align: center; width: 100%; }
+.nm { font-size: 5.2mm; font-weight: 700; line-height: 1.15; word-break: break-word; }
+.emp { font-size: 3.4mm; margin-top: 1mm; }
+.rd { font-size: 2.8mm; color: #444; margin-top: 1.5mm; }
+@media print { .no-print { display: none; } .sheet { padding: 0; } }
+@media screen and (max-width: 640px) { .sheet { grid-template-columns: repeat(auto-fill, 54mm); justify-content: center; } }
+.bar form.inline { display: inline; } .bar button { margin: 0 8px; }

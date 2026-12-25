@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Associates - Break Tracker{% endblock %}
+{% block body %}
+<section class="card">
+  <h2>Add associate</h2>
+  <form method="post" action="{{ url_for('admin_add') }}" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>First name <input name="first_name" required maxlength="60"></label>
+    <label>Last name <input name="last_name" required maxlength="60"></label>
+    <label>Employee ID (optional) <input name="employee_id" maxlength="30"></label>
+    <button class="primary">Add</button>
+  </form>
+  <form method="post" action="{{ url_for('admin_import') }}" enctype="multipart/form-data" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Import CSV (header: first_name,last_name,employee_id) <input type="file" name="file" accept=".csv,text/csv" required></label>
+    <button>Import</button>
+  </form>
+</section>
+{% if new_rows %}
+<section class="card note-new" id="new-not-printed">
+  <h2>New, badge not printed <small class="muted">added by leads at the scan page</small></h2>
+  <table class="grid"><thead><tr><th>Name</th><th>Employee ID</th><th>Added by</th><th>When</th></tr></thead><tbody>
+  {% for a in new_rows %}<tr><td>{{ a.first_name }} {{ a.last_name }}</td><td>{{ a.employee_id or '' }}</td>
+    <td>{{ a.created_by_name or '?' }}</td><td>{{ a.created_at|dt }}</td></tr>{% endfor %}
+  </tbody></table>
+  <p><a class="button primary-link" href="{{ url_for('badges', id=new_rows|map(attribute='id')|list) }}">Print these {{ new_rows|length }} badge(s)</a>
+  <span class="muted">They leave this list once the sheet is printed.</span></p>
+</section>
+{% endif %}
+<section class="card">
+  <form method="get" class="row">
+    <h2>Associates</h2>
+    <input name="q" value="{{ q }}" placeholder="Filter">
+    <label class="check"><input type="checkbox" name="inactive" value="1" {{ 'checked' if inactive }}> show deactivated</label>
+    <button>Filter</button>
+  </form>
+  <form method="get" action="{{ url_for('badges') }}" id="badgeform"></form>
+  <div class="row"><button form="badgeform" class="primary">Print badges for selected</button>
+    <a class="button" href="{{ url_for('badges') }}">Print all active</a></div>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th></th><th>Name</th><th>Employee ID</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    {% for a in rows %}<tr class="{{ '' if a.active else 'dim' }}">
+      <td>{% if a.active %}<input type="checkbox" name="id" value="{{ a.id }}" form="badgeform" aria-label="select">{% endif %}</td>
+      <td>{{ a.first_name }} {{ a.last_name }}{% if a.created_via == 'kiosk' %} <span class="tag">added at scan page</span>{% endif %}</td><td>{{ a.employee_id or '' }}</td>
+      <td>{{ 'active' if a.active else 'deactivated' }}{% if a.active and not a.badge_printed_at %} <small class="muted">&middot; badge not printed</small>{% endif %}</td>
+      <td class="actions">
+        <a href="{{ url_for('admin_edit', aid=a.id) }}">Edit</a>
+        {% if a.active %}<a href="{{ url_for('badges', id=a.id) }}">Badge</a>
+        <form method="post" action="{{ url_for('admin_reissue', aid=a.id) }}" class="inline confirm" data-confirm="Issue a new badge? The old QR stops working.">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="link">Reissue</button></form>{% endif %}
+        <form method="post" action="{{ url_for('admin_active', aid=a.id) }}" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="active" value="{{ '0' if a.active else '1' }}">
+          <button class="link">{{ 'Deactivate' if a.active else 'Reactivate' }}</button></form>
+      </td></tr>
+    {% else %}<tr><td colspan="5" class="muted">No associates yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='admin.js') }}"></script>{% endblock %}

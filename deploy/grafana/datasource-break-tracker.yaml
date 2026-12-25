@@ -1,0 +1,20 @@
+# /etc/grafana/provisioning/datasources/break-tracker.yaml  (root:grafana 640; holds the password)
+# orgId 2 = the separate "Break Tracker" org (see RUNBOOK step 6). Grafana OSS has no
+# data source permissions: in Main Org any viewer could query names through this source.
+apiVersion: 1
+datasources:
+  - name: Break Tracker DB
+    uid: break-tracker-pg
+    orgId: 1
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: 127.0.0.1:5432
+    user: bt_grafana
+    jsonData:
+      database: breaktracker
+      sslmode: disable          # localhost only
+      postgresVersion: 1600
+      timescaledb: false
+      maxOpenConns: 5
+    secureJsonData:
+      password: "__BT_GRAFANA_PASSWORD__"    # replaced at deploy time from 1Password; never commit

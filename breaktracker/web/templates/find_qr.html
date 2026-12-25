@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Find a break QR{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='badges.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='findqr.css') }}">{% endblock %}
+{% block body %}
+<div class="no-print fq">
+  <h1>Find a break QR</h1>
+  <form method="get" action="{{ url_for('find_qr') }}" class="fq-form">
+    <input type="search" name="q" value="{{ q }}" placeholder="First name, last name or Position ID" autofocus autocomplete="off" aria-label="Search">
+    <button>Search</button>
+  </form>
+  {% if q and not cards %}<p class="fq-none">No associate found for "<b>{{ q }}</b>". Check the spelling or try only the last name.
+    If the person is new, a lead can add them from the scan page ("Can't scan?"), or ask IT.</p>
+  {% elif cards %}<p class="muted">{{ cards|length }}{% if more %} of {{ cards|length + more }} (type more to narrow){% endif %} found. Scan the QR at the break-room screen, or press Ctrl+P to print the badge.</p>{% endif %}
+</div>
+<div class="sheet fq-sheet">
+{% for c in cards %}
+  <div class="badge">
+    <div class="qr">{{ c.svg|safe }}</div>
+    <div class="who"><div class="nm">{{ c.name }}</div>{% if c.emp %}<div class="emp">{{ c.emp }}</div>{% endif %}
+      <div class="rd">{{ reader }}</div></div>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

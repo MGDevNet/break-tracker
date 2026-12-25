@@ -1,0 +1,16 @@
+[Unit]
+Description=Break Tracker retention purge (retention.days in /etc/break-tracker/config.toml)
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=breaktracker
+Group=breaktracker
+Environment=BREAKTRACKER_CONFIG=/etc/break-tracker/config.toml
+WorkingDirectory=/opt/break-tracker
+ExecStart=/usr/bin/python3 -m breaktracker purge
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

@@ -1,0 +1,15 @@
+# Python
+.venv*/
+__pycache__/
+.pytest_cache/
+*.pyc
+# Secrets never live here (live config: /etc/break-tracker/env on CT 106)
+.env
+env
+*.pem
+*.key
+# Leftovers
+*.bak
+*.bak-*
+*.live
+*Zone.Identifier

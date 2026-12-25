@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Reports - Break Tracker{% endblock %}
+{% block body %}
+<section class="card">
+  <h2>Daily break reports</h2>
+  <p class="muted">One report per workday (03:00 to 03:00), written every day at 3:30 AM. They contain associate names:
+    share them only with supervisors, HR and management. "Download HTML" gives one file that opens offline (email or Slack).</p>
+  <p>{% if days %}<a class="button primary-link" href="{{ url_for('report_latest') }}">Open the latest ({{ days[0].date }})</a> {% endif %}
+     <a class="button" href="{{ url_for('reports_all') }}">All history (every break, search, CSV)</a></p>
+  <table class="grid">
+    <tr><th>Workday</th><th>Breaks</th><th>Within 10 min</th><th>People over</th><th></th></tr>
+    {% for d in days %}
+    <tr>
+      <td><a href="{{ url_for('report_day', day=d.date) }}">{{ d.date }}</a></td>
+      <td>{{ d.breaks }}</td>
+      <td>{{ '-' if d.within_pct is none else d.within_pct ~ '%' }}</td>
+      <td class="{{ 'over' if d.people_over and d.people_over != '?' }}">{{ d.people_over }}</td>
+      <td><a href="{{ url_for('report_day', day=d.date) }}">View</a> &middot;
+          <a href="{{ url_for('report_download', day=d.date) }}">Download HTML</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">No reports yet. The first one is written at 3:30 AM.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}

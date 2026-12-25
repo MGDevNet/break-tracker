@@ -1,0 +1,35 @@
+[Unit]
+Description=Break Tracker collector - pairs break-room scans, exports metrics on 127.0.0.1:9469
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=breaktracker
+Group=breaktracker
+Environment=BREAKTRACKER_CONFIG=/etc/break-tracker/config.toml
+EnvironmentFile=-/etc/break-tracker/env
+WorkingDirectory=/opt/break-tracker
+ExecStart=/usr/bin/python3 -m breaktracker run
+Restart=on-failure
+RestartSec=15
+# hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Break Tracker retention purge (outside the night shift)
+
+[Timer]
+OnCalendar=*-*-* 09:15:00 UTC
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

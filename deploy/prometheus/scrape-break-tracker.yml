@@ -1,0 +1,5 @@
+# Append under scrape_configs: in /etc/prometheus/prometheus.yml (NEEDS APPROVAL; back up first).
+  - job_name: 'break-tracker'            # TICKET: no names in labels, only reader
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['127.0.0.1:9469']

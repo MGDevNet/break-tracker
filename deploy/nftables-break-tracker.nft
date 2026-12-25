@@ -1,0 +1,24 @@
+#!/usr/sbin/nft -f
+# /etc/nftables.conf in the Break Tracker CT (NEEDS APPROVAL). Default drop inbound.
+flush ruleset
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    ct state established,related accept
+    iif lo accept
+    ip protocol icmp accept
+    tcp dport 22   ip saddr { 10.0.50.0/24, 10.0.60.26 } accept          # admin from the lab VLAN + IT laptop (WSL)
+    tcp dport { 80, 443, 8080 } ip saddr 10.0.0.0/16 accept      # any Example Site browser (IT 11-20, applied 12-21), supervisors, Prometheus
+    tcp dport 5432 ip saddr 10.0.50.10 accept                              # Grafana on monitor-metrics (bt_grafana, read-only)
+  }
+  chain forward { type filter hook forward priority 0; policy drop; }
+  chain output  { type filter hook output priority 0; policy accept; }
+}
+
+# 2026-12-21: http://10.0.50.40/qr (no :8080) -> the app. Port 80 was already allowed above; redirect only.
+table ip nat {
+  chain prerouting {
+    type nat hook prerouting priority dstnat; policy accept;
+    tcp dport 80 redirect to :8080
+  }
+}

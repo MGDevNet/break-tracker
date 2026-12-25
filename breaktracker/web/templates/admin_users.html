@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Users - Break Tracker{% endblock %}
+{% block body %}
+<section class="card">
+  <h2>Add user</h2>
+  <p class="muted">Planned supervisor accounts: <b>inbound</b> (morning shift) and <b>outbound</b> (afternoon shift). Their supervisor page opens on that shift (config <code>web.user_shifts</code>). One active session per user; 30 min idle logs out.</p>
+  <form method="post" action="{{ url_for('admin_user_add') }}" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Username <input name="username" required pattern="[a-z0-9._-]{3,40}"></label>
+    <label>Full name <input name="full_name"></label>
+    <label>Role <select name="role"><option value="supervisor">supervisor / lead</option><option value="admin">admin</option></select></label>
+    <label>Password (12+ chars) <input name="password" type="password" minlength="12" required autocomplete="new-password"></label>
+    <button class="primary">Create</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Users</h2>
+  <div class="scroll"><table class="grid"><thead><tr><th>User</th><th>Role</th><th>Kiosk PIN</th><th>Last login</th><th>Actions</th></tr></thead><tbody>
+  {% for x in users %}<tr class="{{ '' if x.active else 'dim' }}">
+    <td>{{ x.username }}<br><small class="muted">{{ x.full_name }}</small></td><td>{{ x.role }}</td>
+    <td>{{ 'set' if x.has_pin else 'none' }}</td><td>{{ x.last_login|dt }}</td>
+    <td class="actions">
+      <form method="post" action="{{ url_for('admin_user_change', uid=x.id, what='pin') }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input name="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6-digit PIN" class="short" autocomplete="off">
+        <button class="link">Set PIN</button></form>
+      <form method="post" action="{{ url_for('admin_user_change', uid=x.id, what='password') }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input name="password" type="password" minlength="12" placeholder="new password" class="short" autocomplete="new-password">
+        <button class="link">Reset password</button></form>
+      <form method="post" action="{{ url_for('admin_user_change', uid=x.id, what='active') }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="active" value="{{ '0' if x.active else '1' }}">
+        <button class="link">{{ 'Deactivate' if x.active else 'Reactivate' }}</button></form>
+    </td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="muted">The kiosk PIN lets a lead record an out/in for someone whose badge doesn't scan. Empty PIN + Set PIN removes it. Each PIN is unique and hashed.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,12 @@
+# /etc/grafana/provisioning/dashboards/break-tracker.yaml
+apiVersion: 1
+providers:
+  - name: break-tracker
+    orgId: 1
+    folder: Break Tracker
+    folderUid: break-tracker
+    type: file
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /var/lib/grafana/dashboards/break-tracker

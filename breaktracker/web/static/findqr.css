@@ -1,0 +1,8 @@
+.fq { max-width: 720px; margin: 0 auto; padding: 8px 16px; }
+.fq h1 { font-size: 24px; margin: 8px 0 12px; }
+.fq-form { display: flex; gap: 8px; }
+.fq-form input { flex: 1; min-width: 0; font-size: 22px; padding: 12px; border: 2px solid #567; border-radius: 8px; }
+.fq-form button { font-size: 20px; padding: 0 20px; border-radius: 8px; }
+.fq-none { font-size: 18px; background: #fff4e5; border: 1px solid #f0b060; padding: 10px; border-radius: 6px; }
+.fq-sheet { justify-content: center; grid-template-columns: repeat(auto-fill, 54mm); background: #fff; color: #000; }
+@media print { header.top { display: none; } main { padding: 0; } }

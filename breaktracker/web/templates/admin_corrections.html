@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Corrections - Break Tracker{% endblock %}
+{% block body %}
+<section class="card">
+  <h2>Corrections <small class="muted">admin only; every change is kept in the audit list</small></h2>
+  <form method="get" class="row">
+    <label>Workday <input type="date" name="date" value="{{ day }}"></label>
+    <label>Person <input name="q" value="{{ q }}" placeholder="name or employee ID"></label>
+    <button>Search</button>
+  </form>
+  {% if found %}<ul class="pick">{% for a in found %}<li><a class="button" href="{{ url_for('corrections', date=day, aid=a.id, q=q) }}">{{ a.first_name }} {{ a.last_name }}{% if a.employee_id %} &middot; {{ a.employee_id }}{% endif %}{% if not a.active %} (deactivated){% endif %}</a></li>{% endfor %}</ul>{% endif %}
+</section>
+{% if person %}
+<section class="card">
+  <h2>{{ person.first_name }} {{ person.last_name }} &middot; workday {{ day }}</h2>
+  {% if not detail.breaks %}<p class="muted">No breaks on this workday.</p>{% endif %}
+  {% for b in detail.breaks %}
+  <div class="corr {{ b.status }}">
+    <div class="corr-head"><b>Break {{ b.break_no }}</b> &middot; {{ b.shift_name }} &middot;
+      out {{ b.start_ts|dt }} ({{ b.out_method }}{% if b.out_by %} by {{ b.out_by }}{% endif %})
+      {% if b.end_ts %}&middot; in {{ b.end_ts|dt }} ({{ b.in_method }}{% if b.in_by %} by {{ b.in_by }}{% endif %})
+      &middot; <span class="{{ 'over-t' if b.duration_s > limit*60 }}">{{ '%d:%02d'|format(b.duration_s // 60, b.duration_s % 60) }}</span>{% endif %}
+      &middot; <span class="tag {{ 'on' if b.status != 'completed' }}">{{ b.status }}</span></div>
+    <div class="corr-forms">
+      <form method="post" action="{{ url_for('correction_action', bid=b.id, what='edit') }}" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="date" value="{{ day }}"><input type="hidden" name="aid" value="{{ person.id }}">
+        <label>Start <input type="datetime-local" step="1" name="start" value="{{ b.start_ts|dtl }}" required></label>
+        {% if b.status == 'completed' %}<label>End <input type="datetime-local" step="1" name="end" value="{{ b.end_ts|dtl }}" required></label>{% endif %}
+        <label>Reason <input name="reason" required minlength="3" placeholder="why"></label><button>Edit times</button></form>
+      {% if b.status != 'completed' %}
+      <form method="post" action="{{ url_for('correction_action', bid=b.id, what='close') }}" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="date" value="{{ day }}"><input type="hidden" name="aid" value="{{ person.id }}">
+        <label>End <input type="datetime-local" step="1" name="end" required></label>
+        <label>Reason <input name="reason" required minlength="3"></label><button>Close break</button></form>{% endif %}
+      <form method="post" action="{{ url_for('correction_action', bid=b.id, what='delete') }}" class="inline-form confirm" data-confirm="Delete this break? It will no longer count anywhere (kept in the audit).">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="date" value="{{ day }}"><input type="hidden" name="aid" value="{{ person.id }}">
+        <label>Reason <input name="reason" required minlength="3" value="entered by mistake"></label><button class="danger">Delete</button></form>
+    </div>
+    {% for a in detail.audit if a.break_id == b.id %}<div class="audit">&#9998; {{ a.ts|dt }} &middot; {{ a.actor }} &middot; {{ a.action }}{% if a.reason %} &middot; &ldquo;{{ a.reason }}&rdquo;{% endif %}</div>{% endfor %}
+  </div>
+  {% endfor %}
+  {% if detail.events %}<h3 class="small-h">Blocked break attempts</h3><ul>{% for e in detail.events %}<li>{{ e.ts|dt }} &middot; {{ e.method }}{% if e.by %} by {{ e.by }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <h3 class="small-h">Audit for this person and day</h3>
+  <table class="grid"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Reason</th><th>Old</th><th>New</th></tr></thead><tbody>
+  {% for a in detail.audit %}<tr><td>{{ a.ts|dt }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td>{{ a.reason or '' }}</td>
+    <td class="mono">{{ a.old|tojson if a.old else '' }}</td><td class="mono">{{ a.new|tojson if a.new else '' }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No corrections.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='admin.js') }}"></script>{% endblock %}

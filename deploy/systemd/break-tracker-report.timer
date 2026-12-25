@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Break Tracker report at 03:30 Example Site time (the workday resets at 03:00)
+
+[Timer]
+# Timezone in the expression: correct whatever the CT clock zone is (UTC) and across DST (systemd >= 235; noble has 255)
+OnCalendar=*-*-* 03:30:00 America/New_York
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

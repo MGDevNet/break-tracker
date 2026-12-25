@@ -1,0 +1,32 @@
+{
+  "_comment": "ASSUMED shape from UniFi Access API docs. TO VERIFY against the real G3 Fingerprint (hub-less) with `python -m breaktracker probe`. Fake people only.",
+  "code": "SUCCESS",
+  "msg": "success",
+  "data": {
+    "hits": [
+      {"@timestamp": "2026-11-19T21:00:00Z", "_id": "x1",
+       "_source": {
+         "actor": {"id": "u-1", "display_name": "Test Person A", "type": "user", "alternate_id": "EMP-0001"},
+         "event": {"type": "access.door.unlock", "result": "ACCESS", "published": 1795122000000, "display_message": "Access Granted (Fingerprint)"},
+         "authentication": {"credential_provider": "FINGERPRINT", "issuer": "REDACTED"},
+         "target": [{"type": "UA-G3-FINGERPRINT", "id": "dev-1", "display_name": "DRY Break Room"}]}},
+      {"@timestamp": "2026-11-19T21:10:00Z", "_id": "x2",
+       "_source": {
+         "actor": {"id": "u-1", "display_name": "Test Person A", "type": "user", "alternate_id": "EMP-0001"},
+         "event": {"type": "access.door.unlock", "result": "ACCESS", "published": 1795122600000},
+         "authentication": {"credential_provider": "NFC"},
+         "target": [{"type": "UA-G3-FINGERPRINT", "id": "dev-1", "display_name": "DRY Break Room"}]}},
+      {"@timestamp": "2026-11-19T21:11:00Z", "_id": "x3",
+       "_source": {
+         "actor": {"id": "a-1", "display_name": "Admin", "type": "admin"},
+         "event": {"type": "access.settings.change", "result": "OK", "published": 1795122660000},
+         "target": [{"type": "UA-G3-FINGERPRINT", "id": "dev-1", "display_name": "DRY Break Room"}]}},
+      {"@timestamp": "2026-11-19T21:12:00Z", "_id": "x4",
+       "_source": {
+         "actor": {"id": "u-2", "display_name": "Test Person B", "type": "user"},
+         "event": {"type": "access.door.unlock", "result": "ACCESS", "published": 1795122720000},
+         "target": [{"type": "UA-G3-FINGERPRINT", "id": "dev-2", "display_name": "Other Reader"}]}}
+    ]
+  },
+  "pagination": {"page_num": 1, "page_size": 100, "total": 4}
+}

@@ -1,0 +1,108 @@
+# /etc/break-tracker/config.toml  (root:breaktracker 640)
+# Secrets do NOT go here: they go in /etc/break-tracker/env (root:breaktracker 640).
+
+[source]
+type = "mock"            # collector only (disabled since the web app went live). The web app is the writer.
+
+[collector]
+poll_seconds = 30
+overlap_seconds = 120    # re-read the last 2 min each poll; duplicates are dropped by the store
+initial_lookback_minutes = 30
+identity = "name"        # what we store per associate: "name" or "id" (HR decision)
+
+[pairing]
+cap_minutes = 60         # open break older than this = "no return scan"
+debounce_seconds = 30    # second scan within 30 s = double tap, ignored ("already scanned")
+limit_minutes = 10       # break length policy
+alert_minutes = 15       # alert threshold (Grafana rule ships disabled)
+
+[rules]
+# IT 11-20: 2 SEPARATE breaks of 10 min per person per shift. No bank, no carry-over.
+breaks_per_shift = 2
+break_minutes = 10
+block_extra_breaks = true          # a 3rd break is refused, nothing recorded (IT 11-20)
+first_break_alert_minutes = 11     # warn at the start of the 2nd break if the 1st lasted longer than this
+limit_scope = "day"                # count breaks per workday (shift_date), whatever shift the scans fall in; "shift" = per shift
+
+[retention]
+days = 90                # HR sets this; purge timer runs daily
+
+[reports]
+# B17 daily report (IT 11-23): one static HTML page per workday, written at 03:30 ET by break-tracker-report.timer.
+# It holds associate names (HR data), so it is served ONLY by this app behind login: /reports, /reports/latest,
+# /reports/YYYY-MM-DD (+ /download). Never copy it to the open :8080 reports site on monitor-metrics.
+dir = "/var/lib/break-tracker/reports"   # created by the deploy (breaktracker:breaktracker 750)
+roles = ["admin", "supervisor"]          # who may open /reports; ["admin"] = IT only
+public_daily = false                     # true = daily pages open WITHOUT login on the Example Site network (tried 11-23); IT switched back to login the same day
+keep_days = 0                            # 0 = same as [retention] days
+repeat_days = 7                          # "repeat offenders": over the limit on >= repeat_min_days of the last 7 workdays
+repeat_min_days = 2
+manual_lead_threshold = 15               # flag a lead with this many manual entries in one workday
+undo_lead_threshold = 3                  # flag a lead with this many undos in one workday
+# IT 11-23: show ALL data (HR sees the tests too), never filter; these are only TAGGED "test" in the reports:
+test_names = ["Test Person"]           # + any name ending "(test)"
+short_break_seconds = 60                 # breaks shorter than this are tagged "under 60 s"
+
+[shifts]
+timezone = "America/New_York"
+# Named shifts. Day boundary 03:00. First matching shift wins; grace 0 so they never overlap.
+# shift_date = the date the shift started. Scans outside every shift get shift "other".
+[[shifts.shift]]
+name = "morning"         # inbound. Workday (and the 2-break limit) resets at 03:00 every day (IT 2026-11-20)
+start = "03:00"
+end = "15:00"
+grace_minutes = 0
+[[shifts.shift]]
+name = "afternoon"       # outbound; runs until 03:00, so after-midnight breaks count for the day the shift started
+start = "15:00"
+end = "03:00"
+grace_minutes = 0
+
+[store]
+dsn = "postgresql:///breaktracker?host=/var/run/postgresql"   # peer auth as OS user breaktracker
+
+[metrics]
+listen = "127.0.0.1"     # collector only
+port = 9469
+
+[mock]
+associates = 40
+seed = 53024
+reader = "DRY Break Room"
+
+[unifi]
+# HISTORY: fingerprint reader dropped 2026-11-20. Kept so the old source still loads.
+host = ""
+port = 12445
+token_env = "UNIFI_ACCESS_TOKEN"
+ca_file = ""
+verify_tls = true
+readers = ["DRY Break Room"]
+
+[web]
+# Break Tracker web app (python3 -m breaktracker.web serve). Plain web page for any browser in Example Site:
+#   scan page  http://<host>:8080/  (or /scan)   supervisors /sup   admin /admin/associates
+# Secret in /etc/break-tracker/env:  BT_SECRET_KEY=<64 random chars>   (BT_KIOSK_KEY is no longer used)
+listen = "0.0.0.0"
+port = 8080
+reader = "DRY Break Room kiosk"
+allowed_networks = ["10.0.0.0/16", "127.0.0.1/32"]   # Example Site internal (VLAN 50/10/20); everything else gets 403
+metrics_allow = ["127.0.0.1/32", "10.0.50.10/32"]      # Prometheus on monitor-metrics
+result_seconds = 4
+secure_cookies = false                 # true once served over HTTPS (nginx)
+behind_proxy = false                   # true when nginx in front sets X-Forwarded-For
+kiosk_create_daily_max = 10            # new associates one lead may add at the scan page per day
+public_name_format = "full"            # live "in the break room" list: "Maria Gonzalez"; or "first_last_initial" = "Maria G."
+timer_warn_minutes = 8                 # timer amber from 8 min; red over [pairing] limit_minutes (10)
+live_refresh_seconds = 5               # live list re-sync (timers tick every second in the browser)
+lead_session_seconds = 180             # one lead PIN = a session of up to 3 min (batch out/in, add associate)
+lead_session_idle_seconds = 60         # ... ending after 60 s without a tap
+scan_confirm = true                    # B16: a scan opens a confirmation window, "Yes, send" records (no PIN); false = instant scan
+confirm_window_seconds = 120           # the window cancels itself (nothing recorded) 2 min after its oldest scan
+idle_minutes = 30                      # log out after 30 min without activity
+max_session_hours = 12                 # absolute limit, even for a live page that keeps refreshing
+refresh_keeps_alive = true             # the supervisor page's 15 s auto-refresh counts as activity (capped by the 12 h)
+
+[web.user_shifts]                      # supervisor page opens on this user's shift
+inbound = "morning"
+outbound = "afternoon"

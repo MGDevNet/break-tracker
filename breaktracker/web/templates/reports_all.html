@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}All history - Break Tracker{% endblock %}
+{% block body %}
+<section class="card">
+  <h2>All history <span class="muted">every break, test entries and corrections included</span></h2>
+  <p class="muted">Data from {{ first }} on. Nothing is hidden: test-like rows are tagged <span class="tag test">test</span>,
+    undone, deleted and corrected entries are tagged <span class="tag fix">undone / deleted / corrected</span> with who did it (from the audit trail).
+    Contains associate names (HR data).</p>
+  <form method="get" class="row">
+    <label>From <input type="date" name="from" value="{{ d0 }}" min="{{ first }}"></label>
+    <label>To <input type="date" name="to" value="{{ d1 }}"></label>
+    <label>Search <input type="search" name="q" value="{{ q }}" placeholder="name, ID, lead, flag"></label>
+    <button class="primary">Show</button>
+    <a class="button" href="{{ url_for('reports_all') }}">Reset</a>
+    <a class="button primary-link" href="{{ url_for('reports_all_csv', **{'from': d0, 'to': d1, 'q': q}) }}">Download CSV</a>
+  </form>
+  <div class="kpis">
+    <div><b>{{ total }}</b><span>rows</span></div>
+    <div><b>{{ n_test }}</b><span>test-like</span></div>
+    <div><b>{{ n_fix }}</b><span>undone / corrected</span></div>
+  </div>
+  {% if total > cap %}<p class="flash">Showing the newest {{ cap }} of {{ total }} rows. Narrow the dates, or download the CSV for all of them.</p>{% endif %}
+  <div class="scrollx">
+  <table class="grid">
+    <tr><th>Workday</th><th>Associate</th><th>#</th><th>Start</th><th>End</th><th>Min</th><th>Over by</th><th>Method</th><th>Lead</th><th>Flags</th></tr>
+    {% for r in rows %}
+    <tr class="{{ 'removed' if r.removed }}">
+      <td class="nw"><a href="{{ url_for('report_day', day=r.date.isoformat()) }}">{{ r.date }}</a></td>
+      <td>{{ r.name }}{% if r.emp %} <span class="muted">{{ r.emp }}</span>{% endif %}</td>
+      <td>{{ r.no or '-' }}</td>
+      <td class="nw">{{ r.start.strftime('%-I:%M:%S %p') if r.start else '' }}</td>
+      <td class="nw">{{ r.end.strftime('%-I:%M:%S %p') if r.end else r.state }}</td>
+      <td>{{ mmss(r.dur_s) if r.dur_s is not none else '-' }}</td>
+      <td class="{{ 'over' if r.over_s }}">{{ '+' ~ mmss(r.over_s) if r.over_s else '-' }}</td>
+      <td>{{ r.method }}</td>
+      <td>{{ r.lead or '-' }}</td>
+      <td>{% for f in r.flags %}<span class="tag {{ 'test' if f == 'test' or f.startswith('under ') else 'fix' if ' by ' in f else 'on' if f.startswith('over') or f == '3rd break' else '' }}">{{ f }}</span> {% endfor %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="10" class="muted">No breaks in this range.</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</section>
+{% endblock %}

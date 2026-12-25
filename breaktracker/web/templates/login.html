@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Log in - Break Tracker{% endblock %}
+{% block body %}
+<form method="post" class="card narrow">
+  <h1>Break Tracker</h1>
+  <p class="muted">Supervisors and admins only.</p>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label>Username <input name="username" autocomplete="username" required autofocus></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+  <button class="primary">Log in</button>
+</form>
+{% endblock %}

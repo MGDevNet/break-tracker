@@ -1,0 +1,44 @@
+# /etc/grafana/provisioning/alerting/break-tracker.yaml
+# Defined but DISABLED (isPaused: true). Enable only after IT/HR agree who gets it.
+# The alert carries a COUNT only, never names (names stay on the restricted dashboard).
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: break-tracker
+    folder: Break Tracker
+    interval: 1m
+    rules:
+      - uid: bt-break-over-15
+        title: Break over 15 minutes (DRY break room)
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange: {from: 3600, to: 0}
+            datasourceUid: break-tracker-pg
+            model:
+              refId: A
+              format: table
+              rawQuery: true
+              editorMode: code
+              rawSql: >-
+                SELECT count(*)::float AS over_alert FROM bt_break
+                WHERE status = 'open'
+                  AND start_ts <  now() - make_interval(mins => 15)
+                  AND start_ts >  now() - make_interval(mins => 60)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        isPaused: true
+        annotations:
+          summary: "{{ $values.A }} associate(s) on break longer than 15 min. See the Break Tracker dashboard."
+        labels:
+          team: ops
+          project: TICKET

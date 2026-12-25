@@ -1,0 +1,1260 @@
+{
+  "uid": "bt-dry-break-room",
+  "title": "Break Tracker - DRY break room",
+  "description": "TICKET fingerprint break-tracking pilot. Restricted: IT, HR, Ops. Data: associate, scan time, reader only.",
+  "tags": [
+    "break-tracker",
+    "site",
+    "TICKET"
+  ],
+  "timezone": "America/New_York",
+  "time": {
+    "from": "now-28d",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "editable": false,
+  "graphTooltip": 1,
+  "links": [],
+  "templating": {
+    "list": [
+      {
+        "name": "shift_date",
+        "label": "Shift date",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "break-tracker-pg"
+        },
+        "query": "SELECT DISTINCT shift_date::text FROM bt_break ORDER BY 1 DESC LIMIT 120",
+        "definition": "SELECT DISTINCT shift_date::text FROM bt_break ORDER BY 1 DESC LIMIT 120",
+        "refresh": 2,
+        "sort": 0,
+        "includeAll": false,
+        "multi": false,
+        "current": {}
+      },
+      {
+        "name": "limit_min",
+        "type": "constant",
+        "query": "10",
+        "hide": 2,
+        "label": "Break limit (min)"
+      },
+      {
+        "name": "cap_min",
+        "type": "constant",
+        "query": "60",
+        "hide": 2,
+        "label": "No-return cap (min)"
+      },
+      {
+        "name": "breaks_per_shift",
+        "type": "constant",
+        "query": "2",
+        "hide": 2,
+        "label": "Breaks per shift"
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "On break now (live, refreshes every 30 s)",
+      "id": 1,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "On break now",
+      "id": 2,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "Scanned out, no return scan yet, less than $cap_min min ago.",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT count(*) AS \"On break\" FROM bt_break WHERE status = 'open' AND start_ts > now() - make_interval(mins => $cap_min)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Over limit right now",
+      "id": 3,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "On break now and past $limit_min min, or on a 3rd+ break.",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT count(*) AS \"Over limit\" FROM (SELECT *, CASE WHEN status <> 'completed' THEN 0\n                         WHEN bn > $breaks_per_shift THEN duration_s\n                         ELSE greatest(duration_s - $limit_min * 60, 0) END AS excess_s\n     FROM (SELECT *, row_number() OVER (PARTITION BY shift_date, coalesce(associate_id::text, associate) ORDER BY start_ts) AS bn\n           FROM bt_break WHERE status = 'open' AND start_ts > now() - make_interval(mins => $cap_min)) n) b\nWHERE bn > $breaks_per_shift OR start_ts < now() - make_interval(mins => $limit_min)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "table",
+      "title": "On break now",
+      "id": 4,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "Red past $limit_min min, or on a 3rd+ break. Each break stands alone (no carry-over). After $cap_min min without a return scan the break moves to 'No return scan'.",
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 4,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT b.associate AS \"Associate\",\n       (SELECT count(*) FROM bt_break x WHERE x.shift_date = b.shift_date\n          AND coalesce(x.associate_id::text, x.associate) = coalesce(b.associate_id::text, b.associate)\n          AND x.start_ts <= b.start_ts) AS \"Break #\",\n       b.start_ts AS \"Out since\",\n       round((extract(epoch FROM now() - b.start_ts) / 60.0)::numeric, 1) AS \"Minutes out\"\nFROM bt_break b WHERE b.status = 'open' AND b.start_ts > now() - make_interval(mins => $cap_min)\nORDER BY b.start_ts"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Minutes out"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 10
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Break #"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 3
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "No return scan (selected shift)",
+      "id": 5,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "Scanned out and never scanned back within $cap_min minutes (forgot to scan, or used another door).",
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 16,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT associate AS \"Associate\", start_ts AS \"Out at\"\nFROM bt_break WHERE status = 'no_return' AND shift_date = '$shift_date'::date ORDER BY start_ts"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Shift $shift_date (pick the date at the top; $breaks_per_shift separate breaks of $limit_min min per person)",
+      "id": 6,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Breaks",
+      "id": 7,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT count(*) FROM bt_break WHERE shift_date = '$shift_date'::date AND status = 'completed'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Average length",
+      "id": 8,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT avg(duration_s / 60.0) FROM bt_break WHERE shift_date = '$shift_date'::date AND status = 'completed'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Breaks over 10 min",
+      "id": 9,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "Each break is limited to $limit_min min on its own.",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT count(*) FROM bt_break WHERE shift_date = '$shift_date'::date AND status = 'completed' AND duration_s > $limit_min * 60"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "No return scan",
+      "id": 10,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 12,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT count(*) FROM bt_break WHERE shift_date = '$shift_date'::date AND status = 'no_return'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Associates scanned",
+      "id": 11,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 16,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT count(DISTINCT associate) FROM bt_break WHERE shift_date = '$shift_date'::date"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Longest break",
+      "id": 12,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT max(duration_s / 60.0) FROM bt_break WHERE shift_date = '$shift_date'::date AND status = 'completed'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 15
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "type": "table",
+      "title": "Per associate (selected shift)",
+      "id": 13,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "$breaks_per_shift separate breaks of $limit_min min. Minutes over = each break's minutes past $limit_min, plus any 3rd+ break in full.",
+      "gridPos": {
+        "h": 12,
+        "w": 16,
+        "x": 0,
+        "y": 17
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT associate AS \"Associate\", shift_name AS \"Shift\",\n       breaks AS \"Breaks\",\n       break_list AS \"Minutes per break\",\n       over10 AS \"Breaks over 10\",\n       round(excess_s / 60.0, 1) AS \"Minutes over\",\n       extra AS \"Extra breaks\",\n       no_return AS \"No return scan\",\n       manual AS \"Manual entries\"\nFROM (SELECT shift_date, string_agg(DISTINCT shift_name, ', ') AS shift_name, coalesce(associate_id::text, associate) AS who, max(associate) AS associate,\n            count(*) AS breaks,\n            string_agg(CASE WHEN status = 'completed' THEN round(duration_s / 60.0, 1)::text ELSE status END, ', ' ORDER BY start_ts) AS break_list,\n            count(*) FILTER (WHERE status = 'completed' AND duration_s > $limit_min * 60) AS over10,\n            sum(excess_s) AS excess_s,\n            greatest(count(*) - $breaks_per_shift, 0) AS extra,\n            count(*) FILTER (WHERE status = 'no_return') AS no_return,\n            count(*) FILTER (WHERE out_method = 'manual') + count(*) FILTER (WHERE in_method = 'manual') AS manual\n     FROM (SELECT *, CASE WHEN status <> 'completed' THEN 0\n                         WHEN bn > $breaks_per_shift THEN duration_s\n                         ELSE greatest(duration_s - $limit_min * 60, 0) END AS excess_s\n     FROM (SELECT *, row_number() OVER (PARTITION BY shift_date, coalesce(associate_id::text, associate) ORDER BY start_ts) AS bn\n           FROM bt_break WHERE shift_date = '$shift_date'::date) n) b GROUP BY shift_date, coalesce(associate_id::text, associate)) pp\nORDER BY \"Minutes over\" DESC, \"Extra breaks\" DESC, \"Breaks over 10\" DESC, associate"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Breaks over 10"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Minutes over"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.01
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Extra breaks"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "No return scan"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Break length (selected shift)",
+      "id": 14,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 12,
+        "w": 8,
+        "x": 16,
+        "y": 17
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT b.label AS \"Length\", count(x.duration_s) AS \"Breaks\"\nFROM (VALUES (1,'< 8 min',0,480),(2,'8-10 min',480,600),(3,'10-12 min',600,720),(4,'12-15 min',720,900),(5,'15-20 min',900,1200),(6,'20+ min',1200,1000000)) AS b(o,label,lo,hi)\nLEFT JOIN bt_break x ON x.duration_s >= b.lo AND x.duration_s < b.hi AND x.status = 'completed' AND x.shift_date = '$shift_date'::date\nGROUP BY b.o, b.label ORDER BY b.o"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "Length",
+        "orientation": "vertical",
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Per shift (selected time range)",
+      "id": 15,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Shift totals",
+      "id": 16,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT shift_date AS \"Workday\",\n       count(*) AS \"Associates\",\n       sum(breaks) AS \"Breaks\",\n       sum(over10) AS \"Breaks over 10\",\n       count(*) FILTER (WHERE (over10 > 0 OR extra > 0)) AS \"People over limit\",\n       round(100.0 * count(*) FILTER (WHERE (over10 > 0 OR extra > 0)) / NULLIF(count(*), 0), 1) AS \"% people over limit\",\n       sum(extra) AS \"Extra breaks\",\n       round(sum(excess_s) / 60.0, 1) AS \"Minutes over\",\n       sum(no_return) AS \"No return scan\",\n       sum(manual) AS \"Manual entries\"\nFROM (SELECT shift_date, string_agg(DISTINCT shift_name, ', ') AS shift_name, coalesce(associate_id::text, associate) AS who, max(associate) AS associate,\n            count(*) AS breaks,\n            string_agg(CASE WHEN status = 'completed' THEN round(duration_s / 60.0, 1)::text ELSE status END, ', ' ORDER BY start_ts) AS break_list,\n            count(*) FILTER (WHERE status = 'completed' AND duration_s > $limit_min * 60) AS over10,\n            sum(excess_s) AS excess_s,\n            greatest(count(*) - $breaks_per_shift, 0) AS extra,\n            count(*) FILTER (WHERE status = 'no_return') AS no_return,\n            count(*) FILTER (WHERE out_method = 'manual') + count(*) FILTER (WHERE in_method = 'manual') AS manual\n     FROM (SELECT *, CASE WHEN status <> 'completed' THEN 0\n                         WHEN bn > $breaks_per_shift THEN duration_s\n                         ELSE greatest(duration_s - $limit_min * 60, 0) END AS excess_s\n     FROM (SELECT *, row_number() OVER (PARTITION BY shift_date, coalesce(associate_id::text, associate) ORDER BY start_ts) AS bn\n           FROM bt_break WHERE $__timeFilter(start_ts)) n) b GROUP BY shift_date, coalesce(associate_id::text, associate)) pp\nGROUP BY shift_date ORDER BY shift_date DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "People over limit"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Breaks over 10"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Extra breaks"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "type": "row",
+      "title": "Pilot history (4 weeks by default; change the time range for more)",
+      "id": 17,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Average break length per shift",
+      "id": 18,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 41
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT (shift_date + time '16:00') AT TIME ZONE 'America/New_York' AS time,\n       avg(duration_s / 60.0) FILTER (WHERE status = 'completed') AS \"Avg min\",\n       percentile_cont(0.9) WITHIN GROUP (ORDER BY duration_s / 60.0) FILTER (WHERE status = 'completed') AS \"90th pct min\"\nFROM bt_break WHERE $__timeFilter(start_ts)\nGROUP BY shift_date ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Breaks over 10, extra breaks and no-return per shift",
+      "id": 19,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 41
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT (shift_date + time '16:00') AT TIME ZONE 'America/New_York' AS time,\n       sum(over10) AS \"Breaks over 10\",\n       sum(extra) AS \"Extra breaks\",\n       sum(no_return) AS \"No return scan\"\nFROM (SELECT shift_date, string_agg(DISTINCT shift_name, ', ') AS shift_name, coalesce(associate_id::text, associate) AS who, max(associate) AS associate,\n            count(*) AS breaks,\n            string_agg(CASE WHEN status = 'completed' THEN round(duration_s / 60.0, 1)::text ELSE status END, ', ' ORDER BY start_ts) AS break_list,\n            count(*) FILTER (WHERE status = 'completed' AND duration_s > $limit_min * 60) AS over10,\n            sum(excess_s) AS excess_s,\n            greatest(count(*) - $breaks_per_shift, 0) AS extra,\n            count(*) FILTER (WHERE status = 'no_return') AS no_return,\n            count(*) FILTER (WHERE out_method = 'manual') + count(*) FILTER (WHERE in_method = 'manual') AS manual\n     FROM (SELECT *, CASE WHEN status <> 'completed' THEN 0\n                         WHEN bn > $breaks_per_shift THEN duration_s\n                         ELSE greatest(duration_s - $limit_min * 60, 0) END AS excess_s\n     FROM (SELECT *, row_number() OVER (PARTITION BY shift_date, coalesce(associate_id::text, associate) ORDER BY start_ts) AS bn\n           FROM bt_break WHERE $__timeFilter(start_ts)) n) b GROUP BY shift_date, coalesce(associate_id::text, associate)) pp\nGROUP BY shift_date ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 2,
+            "fillOpacity": 70,
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "% of people over the limit per shift",
+      "id": 20,
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "break-tracker-pg"
+      },
+      "description": "",
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 50
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "break-tracker-pg"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT (shift_date + time '16:00') AT TIME ZONE 'America/New_York' AS time,\n       100.0 * count(*) FILTER (WHERE (over10 > 0 OR extra > 0)) / NULLIF(count(*), 0) AS \"% people over limit\"\nFROM (SELECT shift_date, string_agg(DISTINCT shift_name, ', ') AS shift_name, coalesce(associate_id::text, associate) AS who, max(associate) AS associate,\n            count(*) AS breaks,\n            string_agg(CASE WHEN status = 'completed' THEN round(duration_s / 60.0, 1)::text ELSE status END, ', ' ORDER BY start_ts) AS break_list,\n            count(*) FILTER (WHERE status = 'completed' AND duration_s > $limit_min * 60) AS over10,\n            sum(excess_s) AS excess_s,\n            greatest(count(*) - $breaks_per_shift, 0) AS extra,\n            count(*) FILTER (WHERE status = 'no_return') AS no_return,\n            count(*) FILTER (WHERE out_method = 'manual') + count(*) FILTER (WHERE in_method = 'manual') AS manual\n     FROM (SELECT *, CASE WHEN status <> 'completed' THEN 0\n                         WHEN bn > $breaks_per_shift THEN duration_s\n                         ELSE greatest(duration_s - $limit_min * 60, 0) END AS excess_s\n     FROM (SELECT *, row_number() OVER (PARTITION BY shift_date, coalesce(associate_id::text, associate) ORDER BY start_ts) AS bn\n           FROM bt_break WHERE $__timeFilter(start_ts)) n) b GROUP BY shift_date, coalesce(associate_id::text, associate)) pp\nGROUP BY shift_date ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "always",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Pilot report - Break Tracker{% endblock %}
+{% block body %}
+<section class="card">
+  <form method="get" class="row">
+    <h2>Pilot report</h2>
+    <label>Last workday <input type="date" name="date" value="{{ day }}"></label>
+    <label>Days <input type="number" name="days" value="{{ days }}" min="1" max="31" class="short"></label>
+    <button>Show</button>
+  </form>
+  <p class="muted">Same numbers as <code>python3 -m breaktracker.web pilot-report --date {{ day }} --days {{ days }}</code>.</p>
+</section>
+{% for r in reports %}
+<section class="card">
+  <h2>{{ r.date }}</h2>
+  <div class="kpis">
+    <div><b>{{ r.breaks }}</b><span>breaks</span></div>
+    <div><b>{{ r.manual_pct }}%</b><span>manual ({{ r.manual }} of {{ r.entries }})</span></div>
+    <div class="{{ 'bad' if r.breaks_over }}"><b>{{ r.breaks_over }}</b><span>breaks over limit</span></div>
+    <div class="{{ 'bad' if r.blocked }}"><b>{{ r.blocked }}</b><span>blocked 3rd breaks</span></div>
+    <div class="{{ 'warn' if r.second_break_warnings }}"><b>{{ r.second_break_warnings|length }}</b><span>2nd-break warnings</span></div>
+    <div class="{{ 'warn' if r.no_return }}"><b>{{ r.no_return }}</b><span>no return</span></div>
+    <div class="{{ 'bad' if r.open_stale }}"><b>{{ r.open_stale|length }}</b><span>open &gt; 60 min</span></div>
+    <div><b>{{ r.corrections }}</b><span>admin corrections</span></div>
+  </div>
+  <table class="grid">
+    <tr><th>Manual entries per lead</th><td>{% for k, v in r.manual_by_lead %}{{ k }} {{ v }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</td></tr>
+    <tr><th>Undo per lead</th><td>{% for k, v in r.undo_by_lead %}{{ k }} {{ v }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</td></tr>
+    <tr><th>Blocked attempts</th><td>{% for n, c in r.blocked_people %}{{ n }} &times;{{ c }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</td></tr>
+    <tr><th>2nd-break warnings</th><td>{{ r.second_break_warnings|join(', ') or 'none' }}</td></tr>
+    <tr><th>Open &gt; 60 min</th><td>{{ r.open_stale|join(', ') or 'none' }}</td></tr>
+    <tr><th>Scan confirmation windows</th><td>confirmed {{ r.windows.confirmed }}, cancelled {{ r.windows.cancelled }}, expired {{ r.windows.expired }}{% if r.windows.open %}, open {{ r.windows.open }}{% endif %}
+      &middot; scans not confirmed {{ r.scans_not_confirmed }} &middot; removed with &#10005; {{ r.window_rows.removed }}
+      &middot; skipped at confirm {{ r.window_rows.skipped }}{% if r.avg_confirm_s is not none %} &middot; scan&rarr;confirm avg {{ r.avg_confirm_s }} s (max {{ r.max_confirm_s }} s){% endif %}</td></tr>
+    <tr><th>Added at the scan page</th><td>{% for n, p in r.kiosk_added %}{{ n }}{% if not p %} <span class="tag on">badge not printed</span>{% endif %}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</td></tr>
+    <tr><th>Anomaly: breaks &lt; 1 min</th><td>{% for n, s in r.anomalies.short_breaks %}{{ n }} ({{ s }} s){% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</td></tr>
+    <tr><th>Anomaly: out/in by 2 leads &lt; 2 min</th><td>{% for n, s, o, i in r.anomalies.pairs_two_leads %}{{ n }} {{ s }} s ({{ o }} &rarr; {{ i }}){% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</td></tr>
+    <tr><th>Anomaly: &ge; 4 manual entries, same lead + person</th><td>{% for l, w, n in r.anomalies.lead_many_for_one %}{{ l }}: {{ w }} &times;{{ n }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</td></tr>
+  </table>
+</section>
+{% endfor %}
+{% endblock %}

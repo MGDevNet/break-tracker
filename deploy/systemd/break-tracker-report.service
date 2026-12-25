@@ -1,0 +1,27 @@
+[Unit]
+Description=Break Tracker daily report (B17): HTML for the workday that just ended -> /var/lib/break-tracker/reports
+After=postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=breaktracker
+Group=breaktracker
+Environment=BREAKTRACKER_CONFIG=/etc/break-tracker/config.toml
+WorkingDirectory=/opt/break-tracker
+# read-only on the DB (no schema apply); writes YYYY-MM-DD.html/.json + index.html; purges files older than keep_days
+ExecStart=/usr/bin/python3 -m breaktracker.web daily-report
+UMask=0027
+ReadWritePaths=/var/lib/break-tracker/reports
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+CapabilityBoundingSet=
+MemoryMax=256M

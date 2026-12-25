@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf" content="{{ csrf_token() }}">
+<title>{% block title %}Break Tracker{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+{% set u = current_user() %}
+{% if u %}
+<header class="top no-print">
+  <strong class="brand">Break Tracker</strong>
+  <nav>
+    <a href="{{ url_for('sup') }}">Supervisor</a>
+    <a href="{{ url_for('find_qr') }}">Find QR</a>
+    {% if can_reports(u) %}<a href="{{ url_for('reports') }}">Reports</a>{% endif %}
+    {% if u.role == 'admin' %}<a href="{{ url_for('admin_associates') }}">Associates</a>
+    <a href="{{ url_for('admin_users') }}">Users</a>
+    <a href="{{ url_for('corrections') }}">Corrections</a>
+    <a href="{{ url_for('pilot') }}">Pilot report</a>{% endif %}
+  </nav>
+  <form method="post" action="{{ url_for('logout') }}" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <span class="muted">{{ u.full_name or u.username }}</span> <button class="link">Log out</button>
+  </form>
+</header>
+{% endif %}
+<main>
+{% with msgs = get_flashed_messages() %}{% for m in msgs %}<p class="flash">{{ m }}</p>{% endfor %}{% endwith %}
+{% block body %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

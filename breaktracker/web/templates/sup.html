@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Supervisor - Break Tracker{% endblock %}
+{% block body %}
+<section class="card" id="manual-box">
+  <h2>Manual entry <small class="muted">(lost or damaged badge; several people at once)</small></h2>
+  <div class="mgrid">
+    <div>
+      <input id="msearch" placeholder="Search active associates: first name, last name or employee ID" autocomplete="off">
+      <ul id="mresults" class="pick"></ul>
+      <h3 class="small-h">Currently on break <small class="muted">tap to select</small></h3>
+      <ul id="mquick" class="pick"></ul>
+    </div>
+    <div>
+      <h3 class="small-h">Selected <span id="msel-count">0</span> <small class="muted">max 20</small></h3>
+      <ul id="mselected" class="sel-list"></ul>
+      <div class="row">
+        <button id="mout" type="button" class="go-out" disabled>Send to break (0)</button>
+        <button id="min" type="button" class="go-in" disabled>Back to work (0)</button>
+      </div>
+      <p id="mnote" class="muted"></p>
+      <ul id="msummary" class="summary"></ul>
+    </div>
+  </div>
+  <p id="mmsg" class="muted"></p>
+</section>
+
+{% if added_today %}
+<section class="card note-new">
+  <h2>Added today at the scan page <small class="muted">badge not printed until the admin prints it</small></h2>
+  <ul class="plain">{% for a in added_today %}<li><b>{{ a.first_name }} {{ a.last_name }}</b>{% if a.employee_id %} &middot; {{ a.employee_id }}{% endif %}
+    <span class="muted">by {{ a.created_by_name }} at {{ a.created_at|hm }}</span>
+    {% if a.badge_printed_at %}<span class="tag">badge printed</span>{% else %}<span class="tag on">no badge yet</span>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<section class="card">
+  <h2>On break now <small class="muted">refreshes every 15 s; red over {{ limit }} min</small></h2>
+  <table class="grid"><thead><tr><th>Associate</th><th>Out since</th><th class="num">Minutes</th></tr></thead>
+  <tbody id="onbreak" data-limit="{{ limit }}">
+  {% for r in onbreak %}<tr><td>{{ r.associate }}{% if r.out_method == 'manual' %} <span class="tag">manual</span>{% endif %}</td><td>{{ r.start_ts|hm }}</td>
+  <td class="num {{ 'over' if r.over }}">{{ r.minutes }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">Nobody is on break.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+
+<section class="card">
+  <form method="get" class="row">
+    <h2>{{ (shift or 'All shifts')|capitalize }} {{ day }}{% if is_current %} <small class="muted">(current)</small>{% endif %}</h2>
+    <label>Shift <select name="shift">{% for n in shifts %}<option value="{{ n }}" {{ 'selected' if n == shift }}>{{ n }}</option>{% endfor %}
+      <option value="all" {{ 'selected' if shift is none }}>all shifts</option></select></label>
+    <label>Shift date <input type="date" name="date" value="{{ day }}"></label>
+    <button>Show</button>
+    <a class="button" href="{{ url_for('export_csv', date=day, shift=shift or 'all') }}">Export CSV (per person)</a>
+    <a class="button" href="{{ url_for('export_breaks_csv', date=day, shift=shift or 'all') }}">CSV (every break)</a>
+  </form>
+  <p class="muted">Rule: {{ bps }} separate breaks of {{ limit }} min per person per shift. No carry-over: each minute past
+    {{ limit }} on a break is "over"; a {{ bps + 1 }}rd break counts as over in full.</p>
+  <div class="scroll"><table class="grid">
+    <thead><tr><th>Associate</th>{% if shift is none %}<th>Shift</th>{% endif %}<th class="num">Breaks</th>
+      <th>Minutes per break</th><th class="num">Breaks over {{ limit }}</th><th class="num">Minutes over</th>
+      <th>Flags</th><th class="num">Manual</th></tr></thead>
+    <tbody>
+    {% for r in rows %}<tr>
+      <td>{{ r.associate }}{% if r.open_now %} <span class="tag on">on break</span>{% endif %}</td>
+      {% if shift is none %}<td>{{ r.shift_name }}</td>{% endif %}
+      <td class="num {{ 'over' if r.extra_breaks }}">{{ r.breaks }}</td>
+      <td>{{ r.break_list|join(', ') }}</td>
+      <td class="num {{ 'over' if r.breaks_over }}">{{ r.breaks_over }}</td>
+      <td class="num {{ 'over' if r.excess_s }}">{{ r.minutes_over if r.excess_s else '' }}</td>
+      <td>{% for f in r.flags %}<span class="tag {{ 'on' if f != 'no return' else '' }}">{{ f }}</span> {% endfor %}</td>
+      <td class="num">{% if r.manual %}<span class="tag">manual {{ r.manual }}</span>{% else %}0{% endif %}</td>
+    </tr>{% else %}<tr><td colspan="8" class="muted">No breaks recorded for this shift.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+
+<section class="card">
+  <h2>Manual entries, last 30 days <small class="muted">many = check the badge</small></h2>
+  <table class="grid"><thead><tr><th>Associate</th><th class="num">Manual entries</th><th>Last</th></tr></thead><tbody>
+  {% for r in leaders %}<tr><td>{{ r.associate }}</td><td class="num {{ 'warn' if r.manual >= 4 }}">{{ r.manual }}</td><td>{{ r.last|dt }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">None.</td></tr>{% endfor %}
+  </tbody></table>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='sup.js') }}"></script>{% endblock %}

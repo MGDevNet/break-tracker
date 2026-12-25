@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Break room</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='kiosk.css') }}">
+</head>
+<body data-result-ms="{{ result_ms }}" data-refresh-ms="{{ refresh_ms }}" data-scan-confirm="{{ 1 if scan_confirm else 0 }}" data-build="{{ build }}">
+<input id="scan" class="offscreen" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="badge scanner input" autofocus>
+<div id="flash" class="flash" aria-hidden="true"></div>
+
+<main class="split" id="split">
+  <section class="left">
+    <div class="clockbox">
+      <div id="clock" class="clock">--:--</div>
+      <div id="date" class="date"></div>
+    </div>
+    <div id="scanbox" class="scanbox idle" aria-live="assertive">
+      <div id="idle" class="idle-prompt">
+        <div class="prompt">Scan your badge</div>
+        <div class="sub">when you leave for break and when you come back</div>
+      </div>
+      <div id="result" class="result hidden">
+        <div id="r-state" class="state"></div>
+        <div id="r-name" class="name"></div>
+        <div id="r-detail" class="detail"></div>
+        <div id="r-note" class="note"></div>
+      </div>
+    </div>
+  </section>
+  <section class="right">
+    <h1 class="room-title">In the break room now <span id="count" class="count">0</span></h1>
+    <ul id="people" class="people"></ul>
+    <div id="empty" class="empty">Nobody on break</div>
+    <div id="live-status" class="live-status"></div>
+  </section>
+</main>
+
+<button id="focusbar" class="focusbar hidden" type="button">Scanner paused: click here to scan</button>
+<button id="cantscan" class="cantscan" type="button">Can't scan?</button>
+
+<!-- B16: scan confirmation window (no PIN). Scans add rows; nothing is recorded until "Yes, send". -->
+<div id="confirm" class="overlay cw hidden" role="dialog" aria-label="Confirm scans">
+  <div class="panel cw-panel">
+    <div id="cw-open">
+      <div class="cw-head"><span id="cw-title" class="cw-title"></span>
+        <span id="cw-countdown" class="countdown" title="the list cancels itself when this reaches 0"></span></div>
+      <ul id="cw-rows" class="cw-rows"></ul>
+      <div id="cw-msg" class="cw-msg"></div>
+      <div class="cw-hint">Scan more badges to add them &middot; &#10005; removes a person &middot; nothing is recorded until you press the green button</div>
+      <div class="cw-btns"><button id="cw-cancel" type="button" class="big go-neutral">Cancel</button>
+        <button id="cw-yes" type="button" class="big go-in"></button></div>
+    </div>
+    <div id="cw-closed" class="cw-closed hidden">
+      <div id="cw-closed-title" class="cw-closed-title"></div>
+      <div id="cw-closed-text" class="cw-closed-text"></div>
+      <ul id="cw-closed-list" class="cw-closed-list"></ul>
+    </div>
+    <div id="cw-summary" class="hidden">
+      <h3 id="cw-sum-title" class="sum-title"></h3>
+      <ul id="cw-sum-list" class="summary cw-summary"></ul>
+      <button id="cw-sum-ok" type="button" class="big go-neutral">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="manual" class="overlay hidden" role="dialog" aria-label="Lead session">
+  <div class="panel wide">
+    <div class="ov-head"><span id="m-title">Lead / supervisor PIN</span>
+      <span class="head-right"><span id="m-countdown" class="countdown hidden" title="session time left"></span>
+        <button id="m-done" type="button" class="done hidden">Done</button>
+        <button id="m-cancel" type="button" class="ghost">Cancel</button></span></div>
+    <div id="m-pin">
+      <div id="pin-dots" class="pin-dots">&#9675;&#9675;&#9675;&#9675;&#9675;&#9675;</div>
+      <div class="keypad" id="pinpad"></div>
+    </div>
+    <div id="m-session" class="sess hidden">
+      <div class="sess-left">
+        <input id="mq" class="mq kbd-target" placeholder="Search name or employee ID" autocomplete="off">
+        <ul id="m-results" class="m-results"></ul>
+        <button id="m-addnew" type="button" class="addnew">+ Add new associate</button>
+        <h3 class="sub-h">Currently on break <small>tap to select</small></h3>
+        <ul id="m-quick" class="m-results quick"></ul>
+      </div>
+      <div class="sess-right">
+        <h3 class="sub-h">Selected <span id="sel-count" class="count">0</span> <small>max 20</small></h3>
+        <ul id="m-selected" class="selected-list"></ul>
+        <button id="b-out" type="button" class="big go-out" disabled>Send to break (0)</button>
+        <div id="b-out-note" class="btn-note"></div>
+        <button id="b-in" type="button" class="big go-in" disabled>Back to work (0)</button>
+        <div id="b-in-note" class="btn-note"></div>
+      </div>
+    </div>
+    <div id="m-add" class="hidden">
+      <p class="muted-k">New associate (sent today, no badge yet). Name only; nothing else is stored.</p>
+      <label class="fl">First name <input id="a-first" class="mq kbd-target" maxlength="40" autocomplete="off"></label>
+      <label class="fl">Last name <input id="a-last" class="mq kbd-target" maxlength="40" autocomplete="off"></label>
+      <label class="fl">Employee ID (optional) <input id="a-emp" class="mq kbd-target" maxlength="30" autocomplete="off"></label>
+      <div class="row-k"><button id="a-back" type="button" class="ghost">Back</button>
+        <button id="a-create" type="button" class="big go-in">Create and select</button></div>
+    </div>
+    <div id="m-dup" class="hidden">
+      <p class="warn-k">Someone with this name already exists. Pick them instead, or create a new person anyway.</p>
+      <ul id="d-list" class="m-results"></ul>
+      <div class="row-k"><button id="d-back" type="button" class="ghost">Back</button>
+        <button id="d-force" type="button" class="big go-warn">Create anyway</button></div>
+    </div>
+    <div id="m-summary" class="hidden">
+      <div class="sum-head"><h3 id="sum-title" class="sum-title"></h3>
+        <button id="sum-undo-all" type="button" class="undo hidden">Undo all</button></div>
+      <ul id="sum-list" class="summary"></ul>
+      <button id="sum-ok" type="button" class="big go-neutral">Continue</button>
+    </div>
+    <div class="kbd hidden" id="kbd"></div>
+    <div id="m-msg" class="m-msg"></div>
+  </div>
+</div>
+<script src="{{ url_for('static', filename='breakview.js') }}"></script>
+<script src="{{ url_for('static', filename='kiosk.js') }}"></script>
+</body>
+</html>
